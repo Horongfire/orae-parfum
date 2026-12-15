@@ -60,6 +60,15 @@ nav .bag{font-size:12px;letter-spacing:.16em;text-transform:uppercase}
 @keyframes cue{to{top:100%}}
 .hero .hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:rgba(255,249,241,.0);font-size:11px;letter-spacing:.24em;text-transform:uppercase;pointer-events:none;transition:color .8s}
 
+.herowrap{position:relative;height:300vh}
+.herowrap .hero{position:sticky;top:0}
+.label{font-size:13px;font-weight:400;opacity:.85}
+.copy2{position:absolute;right:6vw;top:19vh;color:var(--ink);max-width:380px;opacity:0;transform:translateY(20px)}
+.copy2 h2{font-family:var(--serif);font-weight:300;font-size:clamp(40px,4.6vw,72px);line-height:1;margin:10px 0 14px}
+.copy2 p{font-size:15px;line-height:1.7;opacity:.9}
+.hud{position:absolute;left:5vw;top:96px;color:var(--ink)}
+.hud b{display:block;font-family:var(--serif);font-weight:300;font-size:44px;line-height:1;margin-top:6px;font-variant-numeric:tabular-nums}
+#heroSeq{position:absolute;inset:0;width:100%;height:100%}
 /* statement */
 .statement{padding:22vh 6vw 20vh;max-width:1280px;margin:0 auto}
 .statement p{font-family:var(--serif);font-weight:300;font-size:clamp(34px,4.6vw,72px);line-height:1.12;letter-spacing:-.005em}
@@ -187,16 +196,20 @@ footer.site .demo{margin-top:50px;padding-top:24px;border-top:1px solid rgba(244
   <button class="bag" id="bagBtn">Bag (<span id="bagN">0</span>)</button>
 </nav>
 
-<section class="hero" id="top">
+<section class="herowrap" id="top">
+<div class="hero">
   <img class="fallback" src="assets/first-light.webp" alt="ORAE First Light bottle standing in still amber water beside a halved fig">
-  <canvas id="heroGL"></canvas>
+  <canvas id="heroSeq"></canvas>
   <div class="shade"></div>
-  <div class="copy">
-    <p class="eyebrow">Eau de Parfum · Seoul</p>
-    <h1><span class="line"><span>Scent that</span></span><span class="line"><span><em>stays.</em></span></span></h1>
+  <div class="copy" id="heroCopy">
+    <p class="label">Eau de parfum, Seoul</p>
+    <h1><span class="line"><span>Scent that</span></span><span class="line"><span>stays.</span></span></h1>
     <p class="sub">Orae means “for a long time” in Korean. Three perfumes made to be remembered, not just worn.</p>
   </div>
+  <div class="copy2" id="heroCopy2"><p class="label">01 First Light</p><h2>Bottled at dawn.</h2><p>Fig leaf, bergamot and the first warm light on still water.</p></div>
+  <div class="hud"><span class="label">Morning</span><b id="clock">05:00</b></div>
   <div class="cue"><i></i>Scroll</div>
+</div>
 </section>
 
 <section class="statement">
@@ -293,6 +306,7 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HERO_FRAMES=96;
 
 /* ---------- image loading ---------- */
 const SRC=['first-light','night-fig','salt-air','mist','wrist','lineup','bottle-0','bottle-1','bottle-2'];
@@ -425,6 +439,16 @@ $('#co').onclick=()=>toast('This is a concept demo, no orders are placed');
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
 renderBag();
 
+
+/* ---------- hero: scroll-scrubbed video frames ---------- */
+const SEQ={n:0,imgs:[],last:-1,N:HERO_FRAMES};
+const sc=$('#heroSeq'),sx=sc.getContext('2d');
+function seqSize(){const d=Math.min(devicePixelRatio||1,2);sc.width=sc.clientWidth*d;sc.height=sc.clientHeight*d;SEQ.last=-1}
+function seqDraw(p){let i=Math.round(p*(SEQ.N-1));while(i>0&&!SEQ.imgs[i]?.complete)i--;const im=SEQ.imgs[i];if(!im||!im.complete||i===SEQ.last)return;SEQ.last=i;
+  const W=sc.width,H=sc.height,iw=im.naturalWidth,ih=im.naturalHeight,k=Math.max(W/iw,H/ih),w=iw*k,h=ih*k;
+  const fx=.6,x=Math.min(0,Math.max(W-w,W/2-w*fx));sx.drawImage(im,x,(H-h)/2,w,h)}
+function seqLoad(){for(let i=0;i<SEQ.N;i++){const im=new Image();im.decoding='async';im.src='assets/hero/'+String(i+1).padStart(3,'0')+'.webp';SEQ.imgs[i]=im;if(i===0)im.onload=()=>{SEQ.n=1;$('.hero .fallback').style.visibility='hidden';seqDraw(0)}}}
+seqSize();addEventListener('resize',seqSize);seqLoad();
 /* ---------- main loop ---------- */
 let mouse=[0,0],mouseS=[0,0];addEventListener('pointermove',e=>{mouse=[e.clientX/innerWidth-.5,e.clientY/innerHeight-.5]});
 let intro=0,prev=now(),started=false,lastIdx=-1;
@@ -436,7 +460,13 @@ function frame(){
   const e=1-Math.pow(1-intro,3);
   // hero
   const hs=clamp(sy/vh,0,1);
-  if(hero&&hs<1)hero.draw((gl,u)=>{gl.uniform1f(u('time'),t);gl.uniform1f(u('zoom'),1.16-e*.12+hs*.08);gl.uniform1f(u('scroll'),hs);gl.uniform4fv(u('rip[0]'),rip)});
+  { const hw=$('#top'),hr=hw.getBoundingClientRect();const hp=clamp(-hr.top/(hr.height-vh),0,1);
+    if(SEQ.n&&hr.bottom>0)seqDraw(hp);
+    const c1=1-ss(.05,.3,hp),c2=ss(.45,.65,hp)*(1-ss(.92,1,hp));
+    $('#heroCopy').style.opacity=c1;$('#heroCopy').style.transform=`translateY(${(1-c1)*-30}px)`;
+    $('#heroCopy2').style.opacity=c2;$('#heroCopy2').style.transform=`translateY(${(1-c2)*20}px)`;
+    const mins=Math.round(hp*42);$('#clock').textContent='05:'+String(mins).padStart(2,'0');
+    $('.cue').style.opacity=1-ss(0,.08,hp); }
   // statement
   const sr=stm.getBoundingClientRect();const sp=clamp((vh*.82-sr.top)/(sr.height+vh*.25),0,1);
   const on=Math.round(sp*words.length);words.forEach((w,i)=>w.classList.toggle('on',i<on));
@@ -459,10 +489,9 @@ function frame(){
 
 all.then(()=>{
   try{
-    hero=GL($('#heroGL'),HERO_FS,['first-light']);
     col=GL($('#colGL'),COL_FS,['first-light','night-fig','salt-air']);
   }catch(err){console.warn(err)}
-  if(!hero)$('#heroGL').remove(); else $('.hero .fallback').style.visibility='hidden';
+
   if(!col){const c=$('#colGL');c.outerHTML='<img src="assets/first-light.webp" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" alt="">'}
   mistSize();addEventListener('resize',mistSize);
   setTimeout(()=>{$('#loader').classList.add('out');document.body.classList.add('ready');started=true;
