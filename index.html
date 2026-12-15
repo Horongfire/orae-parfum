@@ -173,6 +173,7 @@ footer.site .cols a{opacity:.8}
 footer.site .demo{margin-top:50px;padding-top:24px;border-top:1px solid rgba(244,237,228,.15);font-size:11px;opacity:.6;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .reveal{opacity:0;transform:translateY(30px);transition:opacity 1.2s,transform 1.2s cubic-bezier(.2,.8,.2,1)}
 .reveal.in{opacity:1;transform:none}
+@media(max-width:760px){.collection .veil{background:linear-gradient(0deg,rgba(15,10,8,.82),rgba(15,10,8,.25) 55%,rgba(15,10,8,0))}.collection .panel{top:auto;bottom:9vh;transform:none}.slide{top:auto;bottom:0}.collection .dots{display:none}.collection .count{top:84px;bottom:auto}.hero .shade{background:linear-gradient(0deg,rgba(40,22,10,.55),rgba(0,0,0,0) 55%)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -316,7 +317,7 @@ function GL(canvas,fs,texNames){
   function size(){const w=canvas.clientWidth*dpr|0,h=canvas.clientHeight*dpr|0;if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}gl.uniform2f(u('res'),w,h)}
   return{draw(set){size();set(gl,u);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)},gl,u};
 }
-const COVER='vec2 cover(vec2 uv,vec2 img){vec2 s=res/img;float k=max(s.x,s.y);return (uv-.5)*res/(img*k)+.5;}';
+const COVER='vec2 cover(vec2 uv,vec2 img){vec2 s=res/img;float k=max(s.x,s.y);vec2 f=res/(img*k);return (uv-.5)*f+.5+vec2(.18,0.)*(1.-f);}';
 
 /* ---------- hero: water ripple shader ---------- */
 const HERO_FS=`precision highp float;varying vec2 v;uniform sampler2D t0;uniform vec2 r0,res;uniform float time,zoom,scroll;uniform vec4 rip[8];
