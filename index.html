@@ -152,6 +152,7 @@ const env=pmrem.fromScene(envScene,.03).texture;scene.environment=env;
 /* bottle */
 const prof=[[0,-1.6],[1.05,-1.6],[1.22,-1.5],[1.3,-1.2],[1.3,.9],[1.18,1.25],[.55,1.55],[.42,1.62],[.42,1.9],[0,1.9]].map(p=>new T.Vector2(p[0],p[1]));
 const glass=new T.MeshPhysicalMaterial({color:'#e8eef0',metalness:0,roughness:.03,transparent:true,opacity:.28,envMapIntensity:2.2,clearcoat:1,clearcoatRoughness:.04,side:T.DoubleSide,reflectivity:.9,depthWrite:false});
+glass.opacity=1;glass.envMapIntensity=1.4;glass.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','float fr=pow(1.0-abs(dot(normalize(normal),normalize(vViewPosition))),2.4);float sp=smoothstep(.75,1.4,max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b));gl_FragColor=vec4(outgoingLight*(.6+fr*.8),clamp(.04+fr*.7+sp*.12,0.,1.));')};
 const bottle=new T.Group();scene.add(bottle);
 const shellG=new T.LatheGeometry(prof,96);const shell=new T.Mesh(shellG,glass);bottle.add(shell);
 const base=new T.Mesh(new T.CylinderGeometry(1.02,1.02,.35,96),new T.MeshPhysicalMaterial({color:'#dfe8ea',roughness:.02,transparent:true,opacity:.55,envMapIntensity:2}));base.position.y=-1.42;bottle.add(base);
