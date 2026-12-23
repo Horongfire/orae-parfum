@@ -484,18 +484,40 @@ let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on
 renderBag();
 
 
-/* ---------- hero: scroll-scrubbed video frames ---------- */
-const SEQ={n:0,imgs:[],last:-1,N:HERO_FRAMES};
-const sc=$('#heroSeq'),sx=sc.getContext('2d');
-function seqSize(){const d=Math.min(devicePixelRatio||1,2);sc.width=sc.clientWidth*d;sc.height=sc.clientHeight*d;SEQ.last=-1}
-function seqDraw(p){let i=Math.round(p*(SEQ.N-1));while(i>0&&!SEQ.imgs[i]?.complete)i--;const im=SEQ.imgs[i];if(!im||!im.complete||i===SEQ.last)return;SEQ.last=i;
-  const W=sc.width,H=sc.height,iw=im.naturalWidth,ih=im.naturalHeight,k=Math.max(W/iw,H/ih),w=iw*k,h=ih*k;
-  const fx=.6,x=Math.min(0,Math.max(W-w,W/2-w*fx));sx.drawImage(im,x,(H-h)/2,w,h)}
-function seqLoad(){for(let i=0;i<SEQ.N;i++){const im=new Image();im.decoding='async';im.src='assets/hero/'+String(i+1).padStart(3,'0')+'.webp';SEQ.imgs[i]=im;if(i===0)im.onload=()=>{SEQ.n=1;$('.hero .fallback').style.visibility='hidden';seqDraw(0)}}}
+/* ---------- hero: scroll-scrubbed video frames ----------
+   The drawn moment follows the scroll with a little glide, and between two
+   frames the next one is laid over at the fraction, so a wheel notch is one
+   continuous move. Frames are fetched coarse to fine and only the ones around
+   the playhead are decoded, off the main thread. */
+const SEQ={n:0,N:HERO_FRAMES,blobs:[],bmps:[],busy:new Set(),pos:0,dir:1,shown:-1,fresh:false};
+const sc=$('#heroSeq'),sx=sc.getContext('2d',{alpha:false});
+const HDIR=Math.min(innerWidth,innerHeight)<600?'assets/hero-m/':'assets/hero/';
+function seqSize(){const d=Math.min(devicePixelRatio||1,2),W=sc.clientWidth,k=Math.min(d,Math.max(1920,W)/W);sc.width=Math.round(W*k);sc.height=Math.round(sc.clientHeight*k);SEQ.shown=-1}
+function seqPaint(im,a){const W=sc.width,H=sc.height,iw=im.width,ih=im.height,k=Math.max(W/iw,H/ih),w=iw*k,h=ih*k,x=Math.min(0,Math.max(W-w,W/2-w*.6));sx.globalAlpha=a;sx.drawImage(im,x,(H-h)/2,w,h);sx.globalAlpha=1}
+function seqDraw(p,dt){
+  const goal=p*(SEQ.N-1),d=goal-SEQ.pos;if(Math.abs(d)>.01)SEQ.dir=Math.sign(d);
+  SEQ.pos=reduce||Math.abs(d)<.01?goal:SEQ.pos+d*(1-Math.exp(-dt*7.5));
+  const i=Math.floor(SEQ.pos),f=SEQ.pos-i;seqDecode(i);
+  const key=Math.round(SEQ.pos*50);if(key===SEQ.shown&&!SEQ.fresh)return;
+  let im=SEQ.bmps[i],exact=!!im;for(let k=1;!im&&k<SEQ.N;k++)im=SEQ.bmps[i-k]||SEQ.bmps[i+k];if(!im)return;
+  SEQ.shown=key;SEQ.fresh=false;seqPaint(im,1);if(exact&&f>.03&&SEQ.bmps[i+1])seqPaint(SEQ.bmps[i+1],f);
+  if(!SEQ.n){SEQ.n=1;$('.hero .fallback').style.visibility='hidden'}
+}
+function seqDecode(c){
+  const A=SEQ.dir>0?22:10,B=32-A;
+  for(let k=0;k<=22;k++)for(const i of k?[c+k*SEQ.dir,c-k*SEQ.dir]:[c]){
+    if(i<0||i>=SEQ.N||SEQ.busy.size>=3)continue;const off=(i-c)*SEQ.dir;if(off>A||off<-B||SEQ.bmps[i]||!SEQ.blobs[i]||SEQ.busy.has(i))continue;
+    SEQ.busy.add(i);createImageBitmap(SEQ.blobs[i]).then(b=>{SEQ.bmps[i]=b;SEQ.fresh=true},()=>{}).finally(()=>SEQ.busy.delete(i))}
+  SEQ.bmps.forEach((b,i)=>{if(b&&Math.abs(i-c)>40){b.close();delete SEQ.bmps[i]}});
+}
+function seqLoad(){
+  const order=[];for(const st of[8,4,2,1])for(let i=0;i<SEQ.N;i+=st)if(!order.includes(i))order.push(i);
+  let at=0;const next=()=>{const i=order[at++];if(i==null)return;fetch(HDIR+String(i+1).padStart(3,'0')+'.webp').then(r=>r.ok?r.blob():null).then(b=>{if(b)SEQ.blobs[i]=b}).catch(()=>{}).finally(next)};
+  for(let k=0;k<6;k++)next()}
 seqSize();addEventListener('resize',seqSize);seqLoad();
 /* ---------- main loop ---------- */
 let mouse=[0,0],mouseS=[0,0];addEventListener('pointermove',e=>{mouse=[e.clientX/innerWidth-.5,e.clientY/innerHeight-.5]});
-let intro=0,prev=now(),started=false,lastIdx=-1;
+let intro=0,prev=now(),started=false,lastIdx=-1,colPos=0;
 function frame(){
   const t=now(),dt=Math.min(.05,t-prev);prev=t;
   sy=lerp(sy,ty,.14);const vh=innerHeight;
@@ -505,11 +527,11 @@ function frame(){
   // hero
   const hs=clamp(sy/vh,0,1);
   { const hw=$('#top'),hr=hw.getBoundingClientRect();const hp=clamp(-hr.top/(hr.height-vh),0,1);
-    if(SEQ.n&&hr.bottom>0)seqDraw(hp);
-    const c1=1-ss(.05,.3,hp),c2=ss(.45,.65,hp)*(1-ss(.92,1,hp));
+    if(hr.bottom>0)seqDraw(hp,dt);const hs2=SEQ.pos/(SEQ.N-1);
+    const c1=1-ss(.05,.3,hs2),c2=ss(.45,.65,hs2)*(1-ss(.92,1,hs2));
     $('#heroCopy').style.opacity=c1;$('#heroCopy').style.transform=`translateY(${(1-c1)*-30}px)`;
     $('#heroCopy2').style.opacity=c2;$('#heroCopy2').style.transform=`translateY(${(1-c2)*20}px)`;
-    const mins=Math.round(hp*42);$('#clock').textContent='05:'+String(mins).padStart(2,'0');
+    const mins=Math.round(hs2*42);$('#clock').textContent='05:'+String(mins).padStart(2,'0');
     $('.cue').style.opacity=1-ss(0,.08,hp); }
   // statement
   const sr=stm.getBoundingClientRect();const sp=clamp((vh*.82-sr.top)/(sr.height+vh*.25),0,1);
@@ -517,7 +539,7 @@ function frame(){
   // collection
   const cs=$('#collection'),cr=cs.getBoundingClientRect();
   if(cr.top<vh&&cr.bottom>0){
-    const pr=clamp(-cr.top/(cr.height-vh),0,1);const pos=pr*2.35;
+    const pr=clamp(-cr.top/(cr.height-vh),0,1);colPos+=(pr*2.35-colPos)*(reduce||Math.abs(pr*2.35-colPos)>1?1:1-Math.exp(-dt*9));const pos=colPos;
     if(col)col.draw((gl,u)=>{gl.uniform1f(u('pos'),Math.min(pos,2));gl.uniform1f(u('time'),t);gl.uniform2f(u('mouse'),mouseS[0],-mouseS[1])});
     const i=Math.floor(Math.min(pos,2)),f=Math.min(pos,2)-i;const idx=Math.min(2,f>.72?i+1:i);
     if(idx!==lastIdx){lastIdx=idx;$$('.slide').forEach(s=>s.classList.toggle('on',+s.dataset.i===idx));$('#cnum').textContent='0'+(idx+1)}
@@ -544,6 +566,8 @@ all.then(()=>{
 });
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
+<script src="smooth.js" defer></script>
 <script src="evap.js" defer></script>
 </body>
 </html>

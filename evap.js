@@ -102,13 +102,15 @@
     return `${Math.floor(m / 60)}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
   };
 
-  let visible = false, last = performance.now(), shown = '';
+  let glide = -1, visible = false, last = performance.now(), shown = '';
   function frame(now) {
     if (!visible) return;
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
     const t = reduce.matches ? 0 : now / 1000;
     const r = sec.getBoundingClientRect();
-    const p = clamp(-r.top / (r.height - innerHeight), 0, 1);
+    const goal = clamp(-r.top / (r.height - innerHeight), 0, 1);
+    glide = reduce.matches || glide < 0 ? goal : glide + (goal - glide) * (1 - Math.exp(-dt * 9)); // follows the scroll with a little glide
+    const p = glide;
     const R = Math.max(W, H) * 0.09, still = reduce.matches;
     mpow *= still ? 0 : 0.96;
     for (let i = 0; i < N; i++) {
