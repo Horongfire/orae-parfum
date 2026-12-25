@@ -11,7 +11,7 @@ html { background: var(--night); overflow-x: clip; -webkit-text-size-adjust: 100
 p { text-wrap: pretty; } body { margin: 0; overflow-x: clip; font: 400 1.125rem/1.5 var(--face); color: var(--white); background: var(--night); }
 h1, h2, p { margin: 0; overflow-wrap: break-word; min-width: 0; } h1, h2 { font: 400 1em/1.04 var(--roman); text-wrap: balance; }
 .reel { position: relative; } .js .reel { height: 6000svh; }
-.stage { position: relative; height: 100svh; min-height: 460px; overflow: hidden; background: var(--night); isolation: isolate; } .js .stage { position: sticky; top: 0; }
+.stage { position: relative; height: 100svh; min-height: 460px; overflow: hidden; background: var(--night); isolation: isolate; } .js .stage { position: sticky; top: 0; } .js .stage { background: var(--night) url("poster.jpg") center / cover no-repeat; } @media (max-aspect-ratio: 1/1) { .js .stage { background-image: url("poster-m.jpg"); } }
 #film { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1200ms var(--ease); } .live #film { opacity: 1; }
 .cue { position: absolute; z-index: 2; text-shadow: 0 0 1.4em var(--shade), 0 0 0.35em var(--shade); } .js .cue { opacity: 0; visibility: hidden; transition: opacity 500ms var(--ease), visibility 0s linear 500ms; } .js .cue:not(.on) { pointer-events: none; } .js .cue.on { opacity: 1; visibility: visible; transition: opacity 800ms var(--ease), visibility 0s; }
 .start { left: var(--edge); bottom: clamp(2rem, 9svh, 6rem); max-width: min(33rem, calc(100% - 2 * var(--edge))); display: grid; gap: 1.1rem; justify-items: start; } .start h1 { font-size: clamp(2.7rem, 5.4vw, 5.8rem); max-width: 7em; } .start p { font-size: clamp(1.1rem, 1.35vw, 1.35rem); max-width: 26em; }
